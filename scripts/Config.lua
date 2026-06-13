@@ -12,7 +12,7 @@ Config.PlatformSize = 1.2           -- 所有平台统一尺寸
 Config.PlatformGap = 2.0            -- 所有平台统一间距（中心到中心距离）
 Config.PlatformHeight = 0.6
 Config.PlatformCount = 2            -- 当前 + 下一个目标平台
-Config.PlatformKeepBehind = 2       -- 当前平台之前保留的旧平台数量（屏幕内可见）
+Config.PlatformKeepBehind = 0       -- 严格两格：当前 + 下一个，不保留旧平台
 
 -- ============================================================================
 -- 玩家
@@ -87,7 +87,7 @@ Config.WaveStartDelay = 0.5         -- 着陆到敌人生成的延迟(秒)
 Config.WaveEnemyBase = 2            -- 基础敌人数量
 Config.WaveEnemyGrowth = 0.5        -- 每波增加数量系数 (公式: base + floor(wave * growth))
 Config.WaveEnemyMax = 6             -- 单波最大敌人数
-Config.WaveClearJumpLock = false    -- 不锁定跳跃，玩家可随时跳走
+Config.WaveClearJumpLock = true     -- 清敌后才能跳跃（设计文档要求）
 
 -- 安全阀
 Config.WaveSafetyTimeout = 30       -- 波次最大时长(秒)，超时强制清场

@@ -270,9 +270,6 @@ function GenerateNextPlatform()
     end
 
     local newPlatform = CreatePlatform(lastPos + direction * Config.PlatformGap, Config.PlatformSize)
-
-    -- 在新平台上生成 Buff
-    BuffSystem.SpawnOnPlatform(newPlatform.position, playerHP_, Config.PlayerMaxHP)
 end
 
 --- 着陆后维护平台：保留身后可见的旧平台，生成新目标
@@ -792,8 +789,9 @@ function OnLanded(platformIndex)
     if platformIndex > currentPlatformIndex_ then
         currentPlatformIndex_ = platformIndex
 
-        -- 如果上一波还在战斗中，强制清除旧敌人（玩家已跳走）
+        -- 安全兜底：WaveClearJumpLock=true 时理论上不会触发
         if WaveSystem.IsFighting() then
+            print("[WARN] OnLanded: wave still fighting after landing, force clearing (should not happen with JumpLock)")
             EnemySystem.ForceKillAll()
             WaveSystem.Reset()
         end
@@ -811,8 +809,13 @@ function OnLanded(platformIndex)
         -- 维护平台系统
         MaintainTwoPlatforms()
 
-        -- 触发新波次（敌人生成）
+        -- 在当前平台生成 Buff（玩家落地后才生成，确保可拾取）
         local curPlatform = platforms_[currentPlatformIndex_]
+        if curPlatform then
+            BuffSystem.SpawnOnPlatform(curPlatform.position, playerHP_, Config.PlayerMaxHP)
+        end
+
+        -- 触发新波次（敌人生成）
         if curPlatform then
             WaveSystem.TriggerWave(curPlatform.position)
         end
