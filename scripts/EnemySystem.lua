@@ -8,12 +8,16 @@ local Config = require("Config")
 
 local EnemySystem = {}
 
+-- 等距相机下的屏幕方向映射：上方 = 远离玩家、进入竖屏顶部红框区域
+local SCREEN_UP = Vector3(0.707, 0, 0.707)
+local SCREEN_RIGHT = Vector3(0.707, 0, -0.707)
+
 -- 内部状态
 local enemies_ = {}         -- 活跃敌人列表
 ---@type Scene|nil
 local scene_ = nil
 ---@type Vector3
-local anchorPosition_ = Vector3(0, 0, 0)  -- 敌人活动锚点（平台位置）
+local anchorPosition_ = Vector3(0, 0, 0)  -- 敌人活动锚点（当前平台的屏幕上方区域）
 
 -- 敌人材质（共享）
 ---@type Material|nil
@@ -46,12 +50,16 @@ function EnemySystem.Init(scene)
     print("[EnemySystem] Initialized")
 end
 
+local function GetEnemyAnchor(platformPos)
+    return platformPos + SCREEN_UP * Config.EnemyForwardOffset
+end
+
 -- ============================================================================
--- 设置敌人活动锚点（当前平台位置）
+-- 设置敌人活动锚点（当前平台的屏幕上方区域）
 -- ============================================================================
 
 function EnemySystem.SetAnchorPosition(pos)
-    anchorPosition_ = pos
+    anchorPosition_ = GetEnemyAnchor(pos)
 end
 
 -- ============================================================================
@@ -74,10 +82,10 @@ function EnemySystem.SpawnWave(waveNumber, platformPos)
     local bulletSpeed = math.min(4.0 + waveNumber * 0.3, 8.0)
     local moveSpeed = math.min(1.5 + waveNumber * 0.1, 3.0)
 
-    anchorPosition_ = platformPos
+    anchorPosition_ = GetEnemyAnchor(platformPos)
 
     for i = 1, count do
-        EnemySystem._SpawnEnemy(platformPos, i, count, {
+        EnemySystem._SpawnEnemy(anchorPosition_, i, count, {
             hp = enemyHP,
             shootInterval = shootInterval,
             bulletSpeed = bulletSpeed,
@@ -94,28 +102,22 @@ end
 -- 内部：生成单个敌人
 -- ============================================================================
 
----@param platformPos Vector3
+---@param anchorPos Vector3 屏幕上方敌人区域中心
 ---@param index number 第几个敌人
 ---@param total number 总数
 ---@param stats table {hp, shootInterval, bulletSpeed, moveSpeed}
-function EnemySystem._SpawnEnemy(platformPos, index, total, stats)
+function EnemySystem._SpawnEnemy(anchorPos, index, total, stats)
     local node = scene_:CreateChild("Enemy")
 
-    -- 敌人生成位置：在平台的屏幕下方（等距视角中 +X,+Z 方向为近处/屏幕底部）
-    -- 沿弧形分布在平台前方（朝向相机一侧），让玩家有足够反应时间
-    local arcSpread = math.pi * 0.6  -- 60%弧度的扇形分布
-    local baseAngle = math.pi * 0.25  -- 朝向屏幕底部的基准角度（+X,+Z方向）
-    local spreadAngle = baseAngle - arcSpread * 0.5 + (index / (total + 1)) * arcSpread
-    local spreadDist = Config.EnemySpawnRadius + math.random() * 0.5
-
-    local offsetX = math.cos(spreadAngle) * spreadDist
-    local offsetZ = math.sin(spreadAngle) * spreadDist
-
-    local spawnPos = Vector3(
-        platformPos.x + offsetX,
-        platformPos.y + Config.EnemyYOffset,
-        platformPos.z + offsetZ
-    )
+    -- 敌人生成在当前平台的屏幕上方区域，并沿屏幕横向排开。
+    local lateralRatio = 0
+    if total > 1 then
+        lateralRatio = (index - 1) / (total - 1) - 0.5
+    end
+    local lateralOffset = lateralRatio * Config.EnemyLateralSpread + (math.random() - 0.5) * 0.3
+    local depthOffset = (math.random() - 0.5) * Config.EnemyDepthJitter
+    local spawnPos = anchorPos + SCREEN_RIGHT * lateralOffset + SCREEN_UP * depthOffset
+    spawnPos.y = anchorPos.y + Config.EnemyYOffset
     node.position = spawnPos
 
     -- 敌人模型：球体
@@ -176,11 +178,10 @@ function UpdateEnemy(enemy, dt)
     -- Y 平滑跟随锚点高度
     local newY = pos.y + (targetY - pos.y) * math.min(1.0, dt * 3.0)
 
-    -- 沿屏幕横向巡逻（等距视角中横向 = 沿 (-X,+Z) / (+X,-Z) 方向）
-    -- 简化为沿 X 轴移动（在屏幕底部区域左右晃动）
-    local moveX = enemy.moveSpeed * enemy.moveDir * dt
-    local newX = pos.x + moveX
-    local newZ = pos.z
+    -- 沿屏幕横向巡逻，保持在顶部敌人区域内。
+    local moveDelta = SCREEN_RIGHT * enemy.moveSpeed * enemy.moveDir * dt
+    local newX = pos.x + moveDelta.x
+    local newZ = pos.z + moveDelta.z
 
     -- 边界反弹：限制在锚点周围的活动范围
     local distFromAnchor = Vector3(newX - anchorPosition_.x, 0, newZ - anchorPosition_.z):Length()

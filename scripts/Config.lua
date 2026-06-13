@@ -75,7 +75,9 @@ Config.EnemyBulletSpeed = 4.0       -- 敌人子弹速度(m/s)
 Config.EnemyBulletSize = 0.06       -- 敌人子弹半径
 Config.EnemyBulletDamage = 1        -- 敌人子弹伤害
 Config.EnemyYOffset = 0.5           -- 敌人Y偏移（平台上方）
-Config.EnemySpawnRadius = 2.0       -- 敌人生成距离平台中心的半径
+Config.EnemyForwardOffset = 4.5     -- 敌人区域相对当前平台朝屏幕上方的偏移距离
+Config.EnemyLateralSpread = 3.2     -- 敌人在屏幕横向上的铺开宽度
+Config.EnemyDepthJitter = 0.6       -- 敌人沿屏幕上方方向的随机深度扰动
 Config.EnemySpreadRange = 2.5       -- 敌人沿屏幕横向的活动范围
 
 -- ============================================================================
